@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
-import type { EvidenceItem, Hotspot, SearchNote } from '../schemas/caseSchema';
-import { locales, type Locale } from '../locales';
-import { platform } from '../lib/platform';
-import { sound } from '../lib/sound';
+import { useState, type FormEvent } from "react";
+import type { EvidenceItem, Hotspot, SearchNote } from "../schemas/caseSchema";
+import { locales, type Locale } from "../locales";
+import { platform } from "../lib/platform";
+import { sound } from "../lib/sound";
 
 interface Props {
   evidence: EvidenceItem;
@@ -16,10 +16,10 @@ function normalizeFa(input: string): string {
   return input
     .trim()
     .toLowerCase()
-    .replaceAll('ي', 'ی')
-    .replaceAll('ك', 'ک')
-    .replaceAll('‌', ' ')
-    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+    .replaceAll("ي", "ی")
+    .replaceAll("ك", "ک")
+    .replaceAll("‌", " ")
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
 }
 
 export function EvidenceViewer({
@@ -32,11 +32,11 @@ export function EvidenceViewer({
   const t = locales[locale];
   const [brightness, setBrightness] = useState(100);
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchNote[] | null>(null);
 
   switch (evidence.type) {
-    case 'scene_hotspot':
+    case "scene_hotspot":
       return (
         <div className="rounded-2xl border border-[#33414a] bg-[#1b2429] p-3.5">
           <div
@@ -44,7 +44,11 @@ export function EvidenceViewer({
             style={{ filter: `brightness(${brightness}%)` }}
           >
             {evidence.imageUrl ? (
-              <img src={evidence.imageUrl} alt={evidence.title} className="block w-full" />
+              <img
+                src={evidence.imageUrl}
+                alt={evidence.title}
+                className="block w-full"
+              />
             ) : (
               <div className="flex h-48 items-center justify-center bg-[#131c20] text-xs text-[#a6b4bd]">
                 {evidence.title}
@@ -57,8 +61,10 @@ export function EvidenceViewer({
                 type="button"
                 onClick={() => {
                   platform.hapticTap();
-                  const revealed = !hs.requiresBrightness || brightness >= hs.requiresBrightness;
-                  sound.play(revealed ? 'discover' : 'tap', soundEnabled);
+                  const revealed =
+                    !hs.requiresBrightness ||
+                    brightness >= hs.requiresBrightness;
+                  sound.play(revealed ? "discover" : "tap", soundEnabled);
                   setSelectedHotspot(hs);
                 }}
                 style={{ left: `${hs.x}%`, top: `${hs.y}%` }}
@@ -88,8 +94,11 @@ export function EvidenceViewer({
 
           {selectedHotspot && (
             <div className="mt-3 rounded-lg border-s-4 border-[#dca574] bg-[#131c20] p-3 text-xs leading-relaxed">
-              <strong className="text-[#dca574]">{selectedHotspot.label}: </strong>
-              {selectedHotspot.requiresBrightness && brightness < selectedHotspot.requiresBrightness
+              <strong className="text-[#dca574]">
+                {selectedHotspot.label}:{" "}
+              </strong>
+              {selectedHotspot.requiresBrightness &&
+              brightness < selectedHotspot.requiresBrightness
                 ? t.tooDark
                 : selectedHotspot.note}
             </div>
@@ -97,7 +106,7 @@ export function EvidenceViewer({
         </div>
       );
 
-    case 'chat_log':
+    case "chat_log":
       return (
         <div className="grid max-h-[420px] gap-2.5 overflow-y-auto rounded-2xl border border-[#33414a] bg-[#141c21] p-3.5">
           {evidence.messages.map((m, i) => (
@@ -105,8 +114,8 @@ export function EvidenceViewer({
               key={i}
               className={`rounded-xl border px-3 py-2.5 text-sm ${
                 m.deleted
-                  ? 'border-dashed border-[#465660] bg-[#192329] italic text-[#9aa8b1]'
-                  : 'border-[#2c3b44] bg-[#212e36] text-[#f3ede2]'
+                  ? "border-dashed border-[#465660] bg-[#192329] italic text-[#9aa8b1]"
+                  : "border-[#2c3b44] bg-[#212e36] text-[#f3ede2]"
               }`}
             >
               <div className="mb-1 flex items-center justify-between text-[11px]">
@@ -115,30 +124,43 @@ export function EvidenceViewer({
                   {m.time} ✓✓
                 </span>
               </div>
-              <p className="m-0 text-start text-[13px] leading-relaxed">{m.text}</p>
+              <p className="m-0 text-start text-[13px] leading-relaxed">
+                {m.text}
+              </p>
             </div>
           ))}
         </div>
       );
 
-    case 'receipt':
+    case "receipt":
       return (
         <div className="rounded-2xl border border-[#cabba4] bg-[#f2e9d8] p-4 text-[#26221c]">
           <h3 className="mb-3 border-b border-dashed border-[#9e8e78] pb-2 text-base font-bold">
             {evidence.title}
           </h3>
           <div className="grid gap-2 text-sm">
-            {Object.entries(evidence.fields).map(([k, v]) => (
-              <div key={k} className="flex items-start justify-between gap-3 border-b border-black/10 pb-1.5">
-                <span className="shrink-0 text-xs text-[#595044]">{k}</span>
-                <strong className="text-end text-xs leading-relaxed">{v}</strong>
-              </div>
-            ))}
+            {Object.entries(evidence.fields).map(([k, v]) => {
+              const isLtrValue = /^[\d\s*+:.-]+$/.test(v.trim());
+              return (
+                <div
+                  key={k}
+                  className="flex items-start justify-between gap-3 border-b border-black/10 pb-1.5"
+                >
+                  <span className="shrink-0 text-xs text-[#595044]">{k}</span>
+                  <strong
+                    dir={isLtrValue ? "ltr" : undefined}
+                    className="text-end text-xs leading-relaxed"
+                  >
+                    {v}
+                  </strong>
+                </div>
+              );
+            })}
           </div>
         </div>
       );
 
-    case 'call_log':
+    case "call_log":
       return (
         <div className="rounded-2xl border border-[#33414a] bg-[#1b2429] p-3.5">
           {evidence.entries.map((c, i) => (
@@ -156,7 +178,7 @@ export function EvidenceViewer({
         </div>
       );
 
-    case 'access_log':
+    case "access_log":
       return (
         <div className="grid gap-2 rounded-2xl border border-[#33414a] bg-[#1b2429] p-3.5">
           {evidence.entries.map((entry, i) => (
@@ -166,13 +188,18 @@ export function EvidenceViewer({
             >
               <div className="mb-1 flex items-center justify-between">
                 <span className="font-bold text-[#f3ede2]">{entry.door}</span>
-                <span dir="ltr" className="rounded bg-[#11171a] px-2 py-0.5 font-bold text-[#dca574]">
+                <span
+                  dir="ltr"
+                  className="rounded bg-[#11171a] px-2 py-0.5 font-bold text-[#dca574]"
+                >
                   {entry.time}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 text-[#c3cfd6]">
                 <span>{entry.detail}</span>
-                <span className="shrink-0 font-bold text-[#dca574]">{entry.actor}</span>
+                <span className="shrink-0 font-bold text-[#dca574]">
+                  {entry.actor}
+                </span>
               </div>
             </div>
           ))}
@@ -182,7 +209,7 @@ export function EvidenceViewer({
         </div>
       );
 
-    case 'search_archive': {
+    case "search_archive": {
       const handleSearch = (e: FormEvent) => {
         e.preventDefault();
         const norm = normalizeFa(query);
@@ -193,26 +220,30 @@ export function EvidenceViewer({
           item.keywords.some((kw) => {
             const nkw = normalizeFa(kw);
             return nkw.includes(norm) || norm.includes(nkw);
-          })
+          }),
         );
 
         setSearchResults(matches);
 
         if (matches.length > 0) {
           const hasBreakthrough = matches.some((m) => m.unlocksStage3);
-          sound.play(hasBreakthrough ? 'unlock' : 'discover', soundEnabled);
+          sound.play(hasBreakthrough ? "unlock" : "discover", soundEnabled);
           if (hasBreakthrough) platform.hapticSuccess();
           matches.forEach((m) => onDiscoverNote(m.id, m.unlocksStage3));
         } else {
-          sound.play('error', soundEnabled);
+          sound.play("error", soundEnabled);
         }
       };
 
-      const savedNotes = evidence.entries.filter((n) => discoveredNoteIds.includes(n.id));
+      const savedNotes = evidence.entries.filter((n) =>
+        discoveredNoteIds.includes(n.id),
+      );
 
       return (
         <div className="grid gap-3 rounded-2xl border border-[#33414a] bg-[#1b2429] p-3.5">
-          <p className="text-xs leading-relaxed text-[#a6b4bd]">{evidence.subtitle}</p>
+          <p className="text-xs leading-relaxed text-[#a6b4bd]">
+            {evidence.subtitle}
+          </p>
 
           <form onSubmit={handleSearch} className="flex gap-2">
             <input
@@ -243,15 +274,17 @@ export function EvidenceViewer({
                   key={note.id}
                   className={`rounded-xl border p-3 text-xs leading-relaxed ${
                     note.unlocksStage3
-                      ? 'border-[#dca574] bg-[#2a201b]'
-                      : 'border-[#33414a] bg-[#131c20]'
+                      ? "border-[#dca574] bg-[#2a201b]"
+                      : "border-[#33414a] bg-[#131c20]"
                   }`}
                 >
                   <div className="mb-1.5 flex justify-between text-[11px] text-[#dca574]">
                     <strong>{note.title}</strong>
                     <span dir="ltr">{note.timestamp}</span>
                   </div>
-                  <p className="m-0 text-sm leading-7 text-[#f3ede2]">{note.body}</p>
+                  <p className="m-0 text-sm leading-7 text-[#f3ede2]">
+                    {note.body}
+                  </p>
                 </article>
               ))}
             </div>
@@ -268,7 +301,7 @@ export function EvidenceViewer({
                     key={n.id}
                     type="button"
                     onClick={() => {
-                      sound.play('tap', soundEnabled);
+                      sound.play("tap", soundEnabled);
                       setSearchResults([n]);
                     }}
                     className="rounded-lg border border-[#33414a] bg-[#11171a] px-2.5 py-1 text-[11px] text-[#dca574] hover:border-[#dca574]"

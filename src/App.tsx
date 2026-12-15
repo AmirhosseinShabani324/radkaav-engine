@@ -1,20 +1,22 @@
-import { useEffect, useState } from 'react';
-import { loadActiveCase } from './cases';
-import { useGameStore } from './store/gameStore';
-import { locales } from './locales';
-import { platform } from './lib/platform';
-import { sound } from './lib/sound';
-import { EvidenceViewer } from './components/EvidenceViewer';
-import { KeypadLock } from './components/KeypadLock';
-import { DeductionBoard } from './components/DeductionBoard';
+import { useEffect, useState } from "react";
+import { loadActiveCase } from "./cases";
+import { useGameStore } from "./store/gameStore";
+import { locales } from "./locales";
+import { platform } from "./lib/platform";
+import { sound } from "./lib/sound";
+import { EvidenceViewer } from "./components/EvidenceViewer";
+import { KeypadLock } from "./components/KeypadLock";
+import { DeductionBoard } from "./components/DeductionBoard";
+import { BetaFeedbackBox } from "./components/BetaFeedbackBox";
 
 const activeCase = loadActiveCase();
+const BETA_MODE = true;
 
 function formatDuration(ms: number): string {
   const totalSec = Math.max(1, Math.floor(ms / 1000));
   const min = Math.floor(totalSec / 60);
   const sec = totalSec % 60;
-  return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  return `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 }
 
 export default function App() {
@@ -47,7 +49,8 @@ export default function App() {
   const t = locales[locale];
   const visibleEvidences = activeCase.evidences.filter((e) => e.stage <= stage);
   const currentEvidence =
-    visibleEvidences.find((e) => e.id === activeEvidenceId) ?? visibleEvidences[0];
+    visibleEvidences.find((e) => e.id === activeEvidenceId) ??
+    visibleEvidences[0];
 
   const radkaavLine =
     stage === 1
@@ -68,21 +71,30 @@ export default function App() {
       return;
     }
     const timer = window.setTimeout(() => {
-      sound.play('alert', soundEnabled);
+      sound.play("alert", soundEnabled);
       platform.hapticSuccess();
       setShowIncoming(true);
     }, 900);
     return () => window.clearTimeout(timer);
   }, [stage, soundEnabled]);
 
+  useEffect(() => {
+    sound.syncAmbient(soundEnabled);
+  }, [soundEnabled]);
+
   const elapsedMs = Math.max(1000, (completedAt ?? startedAt) - startedAt);
-  const rank = hintsUsed === 0 ? 'کارآگاه ارشد' : hintsUsed === 1 ? 'محقق دقیق' : 'دستیار رادکاو';
+  const rank =
+    hintsUsed === 0
+      ? "کارآگاه ارشد"
+      : hintsUsed === 1
+        ? "محقق دقیق"
+        : "دستیار رادکاو";
 
   const handleCopyResult = async () => {
     const shareText = `دروغ لیلا رو تو پرونده «${activeCase.title}» رادکاو رو کردم!\n⏱ زمان: ${formatDuration(elapsedMs)} | 💡 راهنما: ${hintsUsed} | 🎖 رتبه: ${rank}\nمی‌تونی حلش کنی؟ ${window.location.href}`;
     try {
       await navigator.clipboard.writeText(shareText);
-      sound.play('discover', soundEnabled);
+      sound.play("discover", soundEnabled);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
@@ -91,18 +103,27 @@ export default function App() {
   };
 
   return (
-    <div dir={t.dir} className="min-h-screen border-t-4 border-[#7a2634] bg-[#11171a]">
+    <div
+      dir={t.dir}
+      className="min-h-screen border-t-4 border-[#7a2634] bg-[#11171a]"
+    >
       <main className="mx-auto max-w-[520px] px-3.5 py-4 pb-12">
         <header className="mb-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold tracking-[0.25em] text-[#dca574]">{t.brand}</span>
+              <span className="text-xs font-bold tracking-[0.25em] text-[#dca574]">
+                {t.brand}
+              </span>
               <span className="rounded bg-[#1e282e] px-1.5 py-0.5 text-[10px] text-[#a6b4bd]">
                 {t.phaseLabel}
               </span>
             </div>
             <div className="flex items-center gap-3 text-xs text-[#a6b4bd]">
-              <button type="button" onClick={toggleSound} className="hover:text-[#dca574]">
+              <button
+                type="button"
+                onClick={toggleSound}
+                className="hover:text-[#dca574]"
+              >
                 {soundEnabled ? `🔊 ${t.soundOn}` : `🔇 ${t.soundOff}`}
               </button>
               <button
@@ -114,8 +135,12 @@ export default function App() {
               </button>
             </div>
           </div>
-          <h1 className="mt-1.5 text-xl font-bold leading-snug">{activeCase.title}</h1>
-          <p className="mt-1 text-xs leading-relaxed text-[#a6b4bd]">{activeCase.hook}</p>
+          <h1 className="mt-1.5 text-xl font-bold leading-snug">
+            {activeCase.title}
+          </h1>
+          <p className="mt-1 text-xs leading-relaxed text-[#a6b4bd]">
+            {activeCase.hook}
+          </p>
         </header>
 
         {/* یادداشت کوتاه رادکاو */}
@@ -133,8 +158,12 @@ export default function App() {
             </div>
           )}
           <div className="min-w-0">
-            <span className="block text-[11px] font-bold text-[#dca574]">{t.detectiveName}</span>
-            <p className="mt-0.5 text-xs leading-relaxed text-[#f3ede2]">{radkaavLine}</p>
+            <span className="block text-[11px] font-bold text-[#dca574]">
+              {t.detectiveName}
+            </span>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#f3ede2]">
+              {radkaavLine}
+            </p>
           </div>
         </section>
 
@@ -157,14 +186,14 @@ export default function App() {
                     key={ev.id}
                     type="button"
                     onClick={() => {
-                      sound.play('tap', soundEnabled);
+                      sound.play("tap", soundEnabled);
                       platform.hapticTap();
                       setActiveEvidence(ev.id);
                     }}
                     className={`flex items-center justify-between gap-1 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
                       isActive
-                        ? 'border-[#dca574] bg-[#dca574] text-[#1a1410]'
-                        : 'border-[#33414a] bg-[#233037] text-[#f3ede2]'
+                        ? "border-[#dca574] bg-[#dca574] text-[#1a1410]"
+                        : "border-[#33414a] bg-[#233037] text-[#f3ede2]"
                     }`}
                   >
                     <span className="truncate">{ev.title}</span>
@@ -197,7 +226,9 @@ export default function App() {
                 hintIndex={hintIndex}
                 soundEnabled={soundEnabled}
                 onUnlock={unlockStage2}
-                onRequestHint={() => revealNextHint(activeCase.lock.hints.length)}
+                onRequestHint={() =>
+                  revealNextHint(activeCase.lock.hints.length)
+                }
               />
             )}
 
@@ -206,7 +237,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    sound.play('tap', soundEnabled);
+                    sound.play("tap", soundEnabled);
                     showStage2Hint();
                   }}
                   className="w-full rounded-xl border border-dashed border-[#33414a] py-2 text-xs text-[#a6b4bd] hover:border-[#dca574]/60"
@@ -277,17 +308,23 @@ export default function App() {
             <div className="grid gap-3 rounded-2xl border border-[#33414a] bg-[#1b2429] p-4 text-center">
               <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#11171a] p-3 text-xs">
                 <div>
-                  <span className="block text-[10px] text-[#a6b4bd]">{t.solveTime}</span>
+                  <span className="block text-[10px] text-[#a6b4bd]">
+                    {t.solveTime}
+                  </span>
                   <strong dir="ltr" className="text-[#dca574]">
                     {formatDuration(elapsedMs)}
                   </strong>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-[#a6b4bd]">{t.hintsUsed}</span>
+                  <span className="block text-[10px] text-[#a6b4bd]">
+                    {t.hintsUsed}
+                  </span>
                   <strong className="text-[#dca574]">{hintsUsed}</strong>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-[#a6b4bd]">{t.rankLabel}</span>
+                  <span className="block text-[10px] text-[#a6b4bd]">
+                    {t.rankLabel}
+                  </span>
                   <strong className="text-[#93d4bd]">{rank}</strong>
                 </div>
               </div>
@@ -300,6 +337,16 @@ export default function App() {
                 {copied ? t.copied : t.copyResult}
               </button>
             </div>
+
+            {BETA_MODE && (
+              <BetaFeedbackBox
+                caseTitle={activeCase.title}
+                durationText={formatDuration(elapsedMs)}
+                hintsUsed={hintsUsed}
+                rank={rank}
+                soundEnabled={soundEnabled}
+              />
+            )}
           </section>
         )}
       </main>
