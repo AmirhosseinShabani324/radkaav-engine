@@ -2,16 +2,25 @@ import { useState } from 'react';
 import type { CaseData } from '../schemas/caseSchema';
 import { locales, type Locale } from '../locales';
 import { platform } from '../lib/platform';
+import { sound } from '../lib/sound';
 
 interface Props {
   lock: CaseData['lock'];
   locale: Locale;
   hintIndex: number;
+  soundEnabled: boolean;
   onUnlock: () => void;
   onRequestHint: () => void;
 }
 
-export function KeypadLock({ lock, locale, hintIndex, onUnlock, onRequestHint }: Props) {
+export function KeypadLock({
+  lock,
+  locale,
+  hintIndex,
+  soundEnabled,
+  onUnlock,
+  onRequestHint,
+}: Props) {
   const t = locales[locale];
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
@@ -21,15 +30,18 @@ export function KeypadLock({ lock, locale, hintIndex, onUnlock, onRequestHint }:
     setError('');
 
     if (key === 'C') {
+      sound.play('tap', soundEnabled);
       setPin('');
       return;
     }
 
     if (key === '✓') {
       if (pin === lock.answer) {
+        sound.play('unlock', soundEnabled);
         platform.hapticSuccess();
         onUnlock();
       } else {
+        sound.play('error', soundEnabled);
         platform.hapticError();
         setError(t.wrongPin);
         setPin('');
@@ -38,13 +50,14 @@ export function KeypadLock({ lock, locale, hintIndex, onUnlock, onRequestHint }:
     }
 
     if (pin.length < lock.answer.length) {
+      sound.play('tap', soundEnabled);
       setPin((prev) => prev + key);
     }
   };
 
   return (
     <section className="rounded-2xl border border-[#33414a] bg-[#1b2429] p-4">
-      <p className="mb-3 text-sm text-[#f3ede2]">{lock.prompt}</p>
+      <p className="mb-3 text-sm font-bold text-[#f3ede2]">{lock.prompt}</p>
 
       <div
         dir="ltr"
@@ -76,7 +89,10 @@ export function KeypadLock({ lock, locale, hintIndex, onUnlock, onRequestHint }:
         <div className="mt-3">
           <button
             type="button"
-            onClick={onRequestHint}
+            onClick={() => {
+              sound.play('tap', soundEnabled);
+              onRequestHint();
+            }}
             className="w-full rounded-xl border border-dashed border-[#33414a] py-2 text-xs text-[#a6b4bd] hover:border-[#dca574]/50"
           >
             {t.needHint}

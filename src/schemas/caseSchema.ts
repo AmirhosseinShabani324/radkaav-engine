@@ -11,6 +11,7 @@ const HotspotSchema = z.object({
 
 const SceneHotspotSchema = z.object({
   id: z.string(),
+  stage: z.number().int().min(1),
   type: z.literal('scene_hotspot'),
   title: z.string(),
   imageUrl: z.string().optional(),
@@ -19,6 +20,7 @@ const SceneHotspotSchema = z.object({
 
 const ChatLogSchema = z.object({
   id: z.string(),
+  stage: z.number().int().min(1),
   type: z.literal('chat_log'),
   title: z.string(),
   messages: z.array(
@@ -33,6 +35,7 @@ const ChatLogSchema = z.object({
 
 const ReceiptSchema = z.object({
   id: z.string(),
+  stage: z.number().int().min(1),
   type: z.literal('receipt'),
   title: z.string(),
   fields: z.record(z.string(), z.string()),
@@ -40,6 +43,7 @@ const ReceiptSchema = z.object({
 
 const CallLogSchema = z.object({
   id: z.string(),
+  stage: z.number().int().min(1),
   type: z.literal('call_log'),
   title: z.string(),
   entries: z.array(
@@ -50,29 +54,97 @@ const CallLogSchema = z.object({
   ),
 });
 
+const AccessLogSchema = z.object({
+  id: z.string(),
+  stage: z.number().int().min(1),
+  type: z.literal('access_log'),
+  title: z.string(),
+  legend: z.string(),
+  entries: z.array(
+    z.object({
+      time: z.string(),
+      door: z.string(),
+      actor: z.string(),
+      detail: z.string(),
+      alert: z.boolean().optional(),
+    })
+  ),
+});
+
+const SearchNoteSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  timestamp: z.string(),
+  keywords: z.array(z.string()),
+  body: z.string(),
+  unlocksStage3: z.boolean().optional(),
+});
+
+const SearchArchiveSchema = z.object({
+  id: z.string(),
+  stage: z.number().int().min(1),
+  type: z.literal('search_archive'),
+  title: z.string(),
+  subtitle: z.string(),
+  placeholder: z.string(),
+  entries: z.array(SearchNoteSchema),
+});
+
 export const EvidenceSchema = z.discriminatedUnion('type', [
   SceneHotspotSchema,
   ChatLogSchema,
   ReceiptSchema,
   CallLogSchema,
+  AccessLogSchema,
+  SearchArchiveSchema,
 ]);
+
+const DeductionSlotSchema = z.object({
+  id: z.string(),
+  question: z.string(),
+  options: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+    })
+  ),
+  correctOptionId: z.string(),
+  wrongFeedback: z.string(),
+});
 
 export const CaseSchema = z.object({
   id: z.string(),
   title: z.string(),
   hook: z.string(),
+  radkaavLines: z.object({
+    stage1: z.string(),
+    stage2: z.string(),
+    stage3: z.string(),
+    solved: z.string(),
+  }),
   evidences: z.array(EvidenceSchema).min(1),
   lock: z.object({
     prompt: z.string(),
     answer: z.string(),
     hints: z.array(z.string()),
-    unlockTitle: z.string(),
-    unlockText: z.string(),
+    unlockedBanner: z.string(),
+  }),
+  stage2Hint: z.string(),
+  deduction: z.object({
+    title: z.string(),
+    subtitle: z.string(),
+    slots: z.array(DeductionSlotSchema).min(1),
+  }),
+  ending: z.object({
+    title: z.string(),
+    summary: z.string(),
+    cliffhanger: z.string(),
     ctaLabel: z.string(),
     ctaUrl: z.string(),
   }),
 });
 
 export type Hotspot = z.infer<typeof HotspotSchema>;
+export type SearchNote = z.infer<typeof SearchNoteSchema>;
 export type EvidenceItem = z.infer<typeof EvidenceSchema>;
 export type CaseData = z.infer<typeof CaseSchema>;

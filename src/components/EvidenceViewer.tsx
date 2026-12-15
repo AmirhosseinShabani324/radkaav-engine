@@ -1,17 +1,39 @@
-import { useState } from 'react';
-import type { EvidenceItem, Hotspot } from '../schemas/caseSchema';
+import { useState, type FormEvent } from 'react';
+import type { EvidenceItem, Hotspot, SearchNote } from '../schemas/caseSchema';
 import { locales, type Locale } from '../locales';
 import { platform } from '../lib/platform';
+import { sound } from '../lib/sound';
 
 interface Props {
   evidence: EvidenceItem;
   locale: Locale;
+  soundEnabled: boolean;
+  discoveredNoteIds: string[];
+  onDiscoverNote: (noteId: string, unlocksStage3?: boolean) => void;
 }
 
-export function EvidenceViewer({ evidence, locale }: Props) {
+function normalizeFa(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replaceAll('ي', 'ی')
+    .replaceAll('ك', 'ک')
+    .replaceAll('‌', ' ')
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+}
+
+export function EvidenceViewer({
+  evidence,
+  locale,
+  soundEnabled,
+  discoveredNoteIds,
+  onDiscoverNote,
+}: Props) {
   const t = locales[locale];
   const [brightness, setBrightness] = useState(100);
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
+  const [query, setQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchNote[] | null>(null);
 
   switch (evidence.type) {
     case 'scene_hotspot':
@@ -24,22 +46,9 @@ export function EvidenceViewer({ evidence, locale }: Props) {
             {evidence.imageUrl ? (
               <img src={evidence.imageUrl} alt={evidence.title} className="block w-full" />
             ) : (
-              <svg viewBox="0 0 400 220" className="block w-full h-auto">
-                <rect width="400" height="220" fill="#182024" />
-                <rect x="20" y="140" width="360" height="65" rx="6" fill="#2a211b" />
-                <circle cx="112" cy="136" r="16" fill="#d9cbb8" />
-                <circle cx="112" cy="136" r="11" fill="#5c3317" />
-                <rect x="235" y="85" width="95" height="55" rx="3" fill="#1b1f22" />
-                <text
-                  x="282"
-                  y="115"
-                  textAnchor="middle"
-                  fontSize="8"
-                  fill={brightness >= 150 ? '#f4d9af' : '#1f2529'}
-                >
-                  رمز: تماس کیان
-                </text>
-              </svg>
+              <div className="flex h-48 items-center justify-center bg-[#131c20] text-xs text-[#a6b4bd]">
+                {evidence.title}
+              </div>
             )}
 
             {evidence.hotspots.map((hs) => (
@@ -48,10 +57,12 @@ export function EvidenceViewer({ evidence, locale }: Props) {
                 type="button"
                 onClick={() => {
                   platform.hapticTap();
+                  const revealed = !hs.requiresBrightness || brightness >= hs.requiresBrightness;
+                  sound.play(revealed ? 'discover' : 'tap', soundEnabled);
                   setSelectedHotspot(hs);
                 }}
                 style={{ left: `${hs.x}%`, top: `${hs.y}%` }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[#dca574] bg-[#11171a]/90 px-2.5 py-1.5 text-xs font-medium text-[#f3ede2] shadow-lg active:scale-95"
+                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[#dca574] bg-[#11171a]/90 px-2.5 py-1.5 text-xs font-medium text-[#f3ede2] shadow-lg transition active:scale-95"
               >
                 ◉ {hs.label}
               </button>
@@ -61,7 +72,9 @@ export function EvidenceViewer({ evidence, locale }: Props) {
           <div className="mt-3 grid gap-1.5 text-xs text-[#a6b4bd]">
             <label className="flex justify-between">
               <span>{t.brightnessTool}</span>
-              <span dir="ltr" className="font-bold text-[#dca574]">{brightness}%</span>
+              <span dir="ltr" className="font-bold text-[#dca574]">
+                {brightness}%
+              </span>
             </label>
             <input
               type="range"
@@ -129,10 +142,141 @@ export function EvidenceViewer({ evidence, locale }: Props) {
             >
               <span className="text-xs text-[#e88c84]">{t.missedCall}</span>
               <strong dir="ltr">{c.number}</strong>
-              <span dir="ltr" className="text-xs text-[#a6b4bd]">{c.time}</span>
+              <span dir="ltr" className="text-xs text-[#a6b4bd]">
+                {c.time}
+              </span>
             </div>
           ))}
         </div>
       );
+
+    case 'access_log':
+      return (
+        <div className="grid gap-2.5 rounded-2xl border border-[#33414a] bg-[#1b2429] p-3.5">
+          {evidence.entries.map((entry, i) => (
+            <div
+              key={i}
+              className={`rounded-xl border p-3 text-xs ${
+                entry.alert
+                  ? 'border-[#9e3c4c]/70 bg-[#2a1a1f]'
+                  : 'border-[#33414a] bg-[#141d22]'
+              }`}
+            >
+              <div className="mb-1 flex items-center justify-between">
+                <span className="font-bold text-[#f3ede2]">{entry.door}</span>
+                <span dir="ltr" className="rounded bg-[#11171a] px-2 py-0.5 font-bold text-[#dca574]">
+                  {entry.time}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[#c3cfd6]">
+                <span>{entry.detail}</span>
+                <span className="shrink-0 font-bold text-[#dca574]">{entry.actor}</span>
+              </div>
+            </div>
+          ))}
+          <p className="mt-1 rounded-lg bg-[#11171a] px-3 py-2 text-[11px] text-[#a6b4bd]">
+            {evidence.legend}
+          </p>
+        </div>
+      );
+
+    case 'search_archive': {
+      const handleSearch = (e: FormEvent) => {
+        e.preventDefault();
+        const norm = normalizeFa(query);
+        if (!norm) return;
+        platform.hapticTap();
+
+        const matches = evidence.entries.filter((item) =>
+          item.keywords.some((kw) => {
+            const nkw = normalizeFa(kw);
+            return nkw.includes(norm) || norm.includes(nkw);
+          })
+        );
+
+        setSearchResults(matches);
+
+        if (matches.length > 0) {
+          const hasBreakthrough = matches.some((m) => m.unlocksStage3);
+          sound.play(hasBreakthrough ? 'unlock' : 'discover', soundEnabled);
+          if (hasBreakthrough) platform.hapticSuccess();
+          matches.forEach((m) => onDiscoverNote(m.id, m.unlocksStage3));
+        } else {
+          sound.play('error', soundEnabled);
+        }
+      };
+
+      const savedNotes = evidence.entries.filter((n) => discoveredNoteIds.includes(n.id));
+
+      return (
+        <div className="grid gap-3 rounded-2xl border border-[#33414a] bg-[#1b2429] p-3.5">
+          <p className="text-xs leading-relaxed text-[#a6b4bd]">{evidence.subtitle}</p>
+
+          <form onSubmit={handleSearch} className="flex gap-2">
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={evidence.placeholder}
+              className="min-w-0 flex-1 rounded-xl border border-[#33414a] bg-[#11171a] px-3 py-2.5 text-sm text-[#f3ede2] outline-none focus:border-[#dca574]"
+            />
+            <button
+              type="submit"
+              className="shrink-0 rounded-xl bg-[#dca574] px-4 py-2.5 text-xs font-bold text-[#1a1410] active:scale-95"
+            >
+              {t.searchBtn}
+            </button>
+          </form>
+
+          {searchResults !== null && searchResults.length === 0 && (
+            <p className="rounded-lg bg-[#131c20] p-3 text-xs text-[#e88c84]">{t.noResults}</p>
+          )}
+
+          {searchResults && searchResults.length > 0 && (
+            <div className="grid gap-2">
+              {searchResults.map((note) => (
+                <article
+                  key={note.id}
+                  className={`rounded-xl border p-3 text-xs leading-relaxed ${
+                    note.unlocksStage3
+                      ? 'border-[#dca574] bg-[#2a201b]'
+                      : 'border-[#33414a] bg-[#131c20]'
+                  }`}
+                >
+                  <div className="mb-1.5 flex justify-between text-[11px] text-[#dca574]">
+                    <strong>{note.title}</strong>
+                    <span dir="ltr">{note.timestamp}</span>
+                  </div>
+                  <p className="m-0 text-sm leading-7 text-[#f3ede2]">{note.body}</p>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {savedNotes.length > 0 && (
+            <div className="border-t border-[#33414a] pt-2.5">
+              <p className="mb-2 text-[11px] font-bold text-[#a6b4bd]">
+                {t.foundNotes} ({savedNotes.length}):
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {savedNotes.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => {
+                      sound.play('tap', soundEnabled);
+                      setSearchResults([n]);
+                    }}
+                    className="rounded-lg border border-[#33414a] bg-[#11171a] px-2.5 py-1 text-[11px] text-[#dca574] hover:border-[#dca574]"
+                  >
+                    {n.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
   }
 }
