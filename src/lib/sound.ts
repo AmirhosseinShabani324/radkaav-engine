@@ -1,4 +1,4 @@
-type ToneType = 'tap' | 'discover' | 'unlock' | 'error';
+type ToneType = 'tap' | 'discover' | 'unlock' | 'error' | 'alert';
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -22,7 +22,13 @@ class SoundEngine {
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    const beep = (freq: number, start: number, duration: number, gainVal: number, wave: OscillatorType = 'sine') => {
+    const beep = (
+      freq: number,
+      start: number,
+      duration: number,
+      gainVal: number,
+      wave: OscillatorType = 'sine'
+    ) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = wave;
@@ -47,6 +53,9 @@ class SoundEngine {
     } else if (type === 'error') {
       beep(190, now, 0.14, 0.06, 'sawtooth');
       beep(150, now + 0.11, 0.16, 0.05, 'sawtooth');
+    } else if (type === 'alert') {
+      beep(980, now, 0.09, 0.07, 'sine');
+      beep(1320, now + 0.12, 0.16, 0.08, 'sine');
     }
   }
 }

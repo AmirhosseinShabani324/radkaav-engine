@@ -42,6 +42,7 @@ export default function App() {
 
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showIncoming, setShowIncoming] = useState(false);
 
   const t = locales[locale];
   const visibleEvidences = activeCase.evidences.filter((e) => e.stage <= stage);
@@ -61,11 +62,24 @@ export default function App() {
     platform.init();
   }, []);
 
-  const elapsedMs = (completedAt ?? startedAt) - startedAt;
+  useEffect(() => {
+    if (stage < 4) {
+      setShowIncoming(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      sound.play('alert', soundEnabled);
+      platform.hapticSuccess();
+      setShowIncoming(true);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [stage, soundEnabled]);
+
+  const elapsedMs = Math.max(1000, (completedAt ?? startedAt) - startedAt);
   const rank = hintsUsed === 0 ? 'کارآگاه ارشد' : hintsUsed === 1 ? 'محقق دقیق' : 'دستیار رادکاو';
 
   const handleCopyResult = async () => {
-    const shareText = `پرونده «${activeCase.title}» رادکاو رو حل کردم!\n⏱ زمان: ${formatDuration(elapsedMs)} | 💡 راهنما: ${hintsUsed} | 🎖 رتبه: ${rank}\nتستش کن: ${window.location.href}`;
+    const shareText = `دروغ لیلا رو تو پرونده «${activeCase.title}» رادکاو رو کردم!\n⏱ زمان: ${formatDuration(elapsedMs)} | 💡 راهنما: ${hintsUsed} | 🎖 رتبه: ${rank}\nمی‌تونی حلش کنی؟ ${window.location.href}`;
     try {
       await navigator.clipboard.writeText(shareText);
       sound.play('discover', soundEnabled);
@@ -81,7 +95,12 @@ export default function App() {
       <main className="mx-auto max-w-[520px] px-3.5 py-4 pb-12">
         <header className="mb-3.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold tracking-[0.25em] text-[#dca574]">{t.brand}</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold tracking-[0.25em] text-[#dca574]">{t.brand}</span>
+              <span className="rounded bg-[#1e282e] px-1.5 py-0.5 text-[10px] text-[#a6b4bd]">
+                {t.phaseLabel}
+              </span>
+            </div>
             <div className="flex items-center gap-3 text-xs text-[#a6b4bd]">
               <button type="button" onClick={toggleSound} className="hover:text-[#dca574]">
                 {soundEnabled ? `🔊 ${t.soundOn}` : `🔇 ${t.soundOff}`}
@@ -95,34 +114,11 @@ export default function App() {
               </button>
             </div>
           </div>
-          <h1 className="mt-1 text-xl font-bold leading-snug">{activeCase.title}</h1>
+          <h1 className="mt-1.5 text-xl font-bold leading-snug">{activeCase.title}</h1>
           <p className="mt-1 text-xs leading-relaxed text-[#a6b4bd]">{activeCase.hook}</p>
         </header>
 
-        {/* نوار پیشرفت ۳ مرحله‌ای */}
-        <div className="mb-3.5 grid grid-cols-3 gap-1.5 text-center text-[11px]">
-          {[
-            { num: 1, label: t.stage1Label },
-            { num: 2, label: t.stage2Label },
-            { num: 3, label: t.stage3Label },
-          ].map((s) => (
-            <div
-              key={s.num}
-              className={`rounded-lg border py-1.5 font-bold ${
-                stage > s.num
-                  ? 'border-[#3d6b5e] bg-[#1b302b] text-[#93d4bd]'
-                  : stage === s.num
-                    ? 'border-[#dca574] bg-[#2a211b] text-[#dca574]'
-                    : 'border-[#273239] bg-[#161e22] text-[#6d7c85]'
-              }`}
-            >
-              {stage > s.num ? '✓ ' : ''}
-              {s.label}
-            </div>
-          ))}
-        </div>
-
-        {/* نوار واکنش پویا رادکاو */}
+        {/* یادداشت کوتاه رادکاو */}
         <section className="mb-4 flex items-start gap-3 rounded-2xl border border-[#7a2634]/60 bg-[#1a181c] p-3">
           {!avatarFailed ? (
             <img
@@ -227,7 +223,7 @@ export default function App() {
 
             {stage === 3 && (
               <DeductionBoard
-                deduction={activeCase.deduction}
+                confrontation={activeCase.confrontation}
                 locale={locale}
                 soundEnabled={soundEnabled}
                 onSolved={solveCase}
@@ -235,46 +231,75 @@ export default function App() {
             )}
           </div>
         ) : (
-          <section className="grid gap-4 rounded-2xl border border-[#dca574]/60 bg-[#1b2429] p-5 text-center">
-            <h2 className="text-lg font-bold text-[#dca574]">{activeCase.ending.title}</h2>
-            <p className="text-sm leading-loose text-[#f3ede2]">{activeCase.ending.summary}</p>
-            <div className="rounded-xl border border-[#7a2634] bg-[#24161a] p-3.5 text-xs leading-loose text-[#f3d9dd]">
-              {activeCase.ending.cliffhanger}
+          <section className="grid gap-4">
+            {/* اعتراف لرزان لیلا */}
+            <div className="rounded-2xl border border-[#33414a] bg-[#1b2429] p-4">
+              <p className="m-0 text-sm leading-8 text-[#f3ede2]">
+                {activeCase.ending.leilaBreakLine}
+              </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#11171a] p-3 text-xs">
-              <div>
-                <span className="block text-[10px] text-[#a6b4bd]">{t.solveTime}</span>
-                <strong dir="ltr" className="text-[#dca574]">
-                  {formatDuration(elapsedMs)}
+            {/* پیام زنده شوکه‌کننده از گوشی عمو بهرام */}
+            {!showIncoming ? (
+              <div className="animate-pulse rounded-2xl border border-dashed border-[#7a2634] bg-[#1f1418] p-4 text-center text-xs text-[#e8a3ad]">
+                {t.waitingSignal}
+              </div>
+            ) : (
+              <div className="grid gap-3 rounded-2xl border-2 border-[#b5374c] bg-[#221217] p-4 shadow-xl">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#b5374c] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                    <span className="h-1.5 w-1.5 animate-ping rounded-full bg-white" />
+                    {t.incomingBadge}
+                  </span>
+                  <span dir="ltr" className="text-xs font-bold text-[#e8a3ad]">
+                    {activeCase.ending.incomingTime}
+                  </span>
+                </div>
+                <strong className="text-xs text-[#dca574]">
+                  {activeCase.ending.incomingSender}
                 </strong>
+                <p className="m-0 text-sm leading-8 text-[#fff1f3]">
+                  {activeCase.ending.incomingMessage}
+                </p>
+
+                <a
+                  href={activeCase.ending.ctaUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-block w-full rounded-xl bg-[#dca574] px-4 py-3 text-center text-sm font-bold text-[#1a1410] transition active:scale-95"
+                >
+                  {activeCase.ending.ctaLabel}
+                </a>
               </div>
-              <div>
-                <span className="block text-[10px] text-[#a6b4bd]">{t.hintsUsed}</span>
-                <strong className="text-[#dca574]">{hintsUsed}</strong>
+            )}
+
+            {/* کارنامه فشرده کارآگاه */}
+            <div className="grid gap-3 rounded-2xl border border-[#33414a] bg-[#1b2429] p-4 text-center">
+              <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#11171a] p-3 text-xs">
+                <div>
+                  <span className="block text-[10px] text-[#a6b4bd]">{t.solveTime}</span>
+                  <strong dir="ltr" className="text-[#dca574]">
+                    {formatDuration(elapsedMs)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-[#a6b4bd]">{t.hintsUsed}</span>
+                  <strong className="text-[#dca574]">{hintsUsed}</strong>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-[#a6b4bd]">{t.rankLabel}</span>
+                  <strong className="text-[#93d4bd]">{rank}</strong>
+                </div>
               </div>
-              <div>
-                <span className="block text-[10px] text-[#a6b4bd]">{t.rankLabel}</span>
-                <strong className="text-[#93d4bd]">{rank}</strong>
-              </div>
+
+              <button
+                type="button"
+                onClick={handleCopyResult}
+                className="w-full rounded-xl border border-[#dca574]/60 bg-transparent py-2.5 text-xs font-bold text-[#dca574] active:scale-95"
+              >
+                {copied ? t.copied : t.copyResult}
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={handleCopyResult}
-              className="w-full rounded-xl border border-[#dca574] bg-transparent py-2.5 text-xs font-bold text-[#dca574] active:scale-95"
-            >
-              {copied ? t.copied : t.copyResult}
-            </button>
-
-            <a
-              href={activeCase.ending.ctaUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-block w-full rounded-xl bg-[#dca574] px-4 py-3 text-sm font-bold text-[#1a1410]"
-            >
-              {activeCase.ending.ctaLabel}
-            </a>
           </section>
         )}
       </main>

@@ -66,7 +66,6 @@ const AccessLogSchema = z.object({
       door: z.string(),
       actor: z.string(),
       detail: z.string(),
-      alert: z.boolean().optional(),
     })
   ),
 });
@@ -99,17 +98,21 @@ export const EvidenceSchema = z.discriminatedUnion('type', [
   SearchArchiveSchema,
 ]);
 
-const DeductionSlotSchema = z.object({
+const ConfrontationChoiceSchema = z.object({
   id: z.string(),
-  question: z.string(),
-  options: z.array(
-    z.object({
-      id: z.string(),
-      label: z.string(),
-    })
-  ),
-  correctOptionId: z.string(),
-  wrongFeedback: z.string(),
+  tag: z.string(),
+  label: z.string(),
+  rebuttal: z.string().optional(),
+});
+
+const ConfrontationRoundSchema = z.object({
+  id: z.string(),
+  claim: z.string(),
+  prompt: z.string(),
+  correctChoiceIds: z.array(z.string()).min(1),
+  choices: z.array(ConfrontationChoiceSchema).min(2),
+  defaultRebuttal: z.string(),
+  breakReaction: z.string(),
 });
 
 export const CaseSchema = z.object({
@@ -130,15 +133,16 @@ export const CaseSchema = z.object({
     unlockedBanner: z.string(),
   }),
   stage2Hint: z.string(),
-  deduction: z.object({
+  confrontation: z.object({
     title: z.string(),
-    subtitle: z.string(),
-    slots: z.array(DeductionSlotSchema).min(1),
+    speakerName: z.string(),
+    rounds: z.array(ConfrontationRoundSchema).min(1),
   }),
   ending: z.object({
-    title: z.string(),
-    summary: z.string(),
-    cliffhanger: z.string(),
+    leilaBreakLine: z.string(),
+    incomingSender: z.string(),
+    incomingTime: z.string(),
+    incomingMessage: z.string(),
     ctaLabel: z.string(),
     ctaUrl: z.string(),
   }),

@@ -4,7 +4,7 @@ import type { Locale } from '../locales';
 
 interface GameState {
   locale: Locale;
-  stage: 1 | 2 | 3 | 4; // 4 = solved
+  stage: 1 | 2 | 3 | 4;
   activeEvidenceId: string;
   checkedEvidences: string[];
   discoveredNoteIds: string[];
@@ -101,6 +101,6 @@ export const useGameStore = create<GameState>()(
           completedAt: null,
         }),
     }),
-    { name: 'radkaav-engine-v2' }
+    { name: 'radkaav-engine-v25' }
   )
 );
