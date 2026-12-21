@@ -54,7 +54,7 @@ export function DeductionBoard({ confrontation, locale, soundEnabled, onSolved }
   };
 
   return (
-    <section className="grid gap-3.5 rounded-2xl border border-[#7a2634] bg-[#1b181d] p-4">
+    <section id="board" className="grid gap-3.5 rounded-2xl border border-[#7a2634] bg-[#1b181d] p-4">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-bold text-[#dca574]">{confrontation.title}</h2>
         <span className="rounded-md bg-[#7a2634] px-2 py-0.5 text-[11px] font-bold text-[#f3ede2]">

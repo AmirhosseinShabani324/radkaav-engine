@@ -3,6 +3,7 @@ import type { EvidenceItem, Hotspot, SearchNote } from "../schemas/caseSchema";
 import { locales, type Locale } from "../locales";
 import { platform } from "../lib/platform";
 import { sound } from "../lib/sound";
+import { clean, findNotes } from "../lib/find";
 
 interface Props {
   evidence: EvidenceItem;
@@ -10,16 +11,6 @@ interface Props {
   soundEnabled: boolean;
   discoveredNoteIds: string[];
   onDiscoverNote: (noteId: string, unlocksStage3?: boolean) => void;
-}
-
-function normalizeFa(input: string): string {
-  return input
-    .trim()
-    .toLowerCase()
-    .replaceAll("ي", "ی")
-    .replaceAll("ك", "ک")
-    .replaceAll("‌", " ")
-    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
 }
 
 export function EvidenceViewer({
@@ -34,6 +25,7 @@ export function EvidenceViewer({
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchNote[] | null>(null);
+  const [message, setMessage] = useState("");
 
   switch (evidence.type) {
     case "scene_hotspot":
@@ -209,47 +201,64 @@ export function EvidenceViewer({
         </div>
       );
 
-    case "search_archive": {
+case "search_archive": {
+      const starterChips = ["کیان", "لیلا", "سند"];
+
+      const runSearch = (rawQuery: string) => {
+        setMessage("");
+        if (clean(rawQuery).replace(/\s+/g, "").length < 2) {
+          setSearchResults(null);
+          setMessage("حداقل دو حرف بنویس.");
+          return;
+        }
+        const matches = findNotes(rawQuery, evidence.entries);
+        setSearchResults(matches);
+        sound.play(matches.length ? "discover" : "error", soundEnabled);
+      };
+
       const handleSearch = (e: FormEvent) => {
         e.preventDefault();
-        const norm = normalizeFa(query);
-        if (!norm) return;
-        platform.hapticTap();
+        runSearch(query);
+      };
 
-        const matches = evidence.entries.filter((item) =>
-          item.keywords.some((kw) => {
-            const nkw = normalizeFa(kw);
-            return nkw.includes(norm) || norm.includes(nkw);
-          }),
-        );
-
-        setSearchResults(matches);
-
-        if (matches.length > 0) {
-          const hasBreakthrough = matches.some((m) => m.unlocksStage3);
-          sound.play(hasBreakthrough ? "unlock" : "discover", soundEnabled);
-          if (hasBreakthrough) platform.hapticSuccess();
-          matches.forEach((m) => onDiscoverNote(m.id, m.unlocksStage3));
+      const present = (n: SearchNote) => {
+        onDiscoverNote(n.id, n.unlocksStage3);
+        if (n.unlocksStage3) {
+          sound.play("unlock", soundEnabled);
+          setMessage("مدرک کلیدی ثبت شد. بازجویی لیلا پایین صفحه باز شد.");
+          requestAnimationFrame(() =>
+            document.getElementById("board")?.scrollIntoView({ behavior: "smooth", block: "start" })
+          );
         } else {
-          sound.play("error", soundEnabled);
+          setMessage("این یادداشت سرنخ مهمی داره، اما هنوز ثابت نمی‌کنه بعد از ورود بهرام چه اتفاقی افتاد. مکانِ آخرین گزارش قفل‌ها رو بگرد.");
+          sound.play("tap", soundEnabled);
         }
       };
 
       const savedNotes = evidence.entries.filter((n) =>
-        discoveredNoteIds.includes(n.id),
+        discoveredNoteIds.includes(n.id)
       );
 
       return (
         <div className="grid gap-3 rounded-2xl border border-[#33414a] bg-[#1b2429] p-3.5">
-          <p className="text-xs leading-relaxed text-[#a6b4bd]">
-            {evidence.subtitle}
-          </p>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-[#a6b4bd]">{evidence.subtitle}</span>
+            <span className="shrink-0 rounded-lg bg-[#11171a] px-2 py-1 text-[11px] text-[#dca574]">
+              {evidence.entries.length} یادداشت
+            </span>
+          </div>
 
           <form onSubmit={handleSearch} className="flex gap-2">
             <input
               type="text"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              aria-label="جست‌وجوی یادداشت‌ها"
+              maxLength={75}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setMessage("");
+                setSearchResults(null);
+              }}
               placeholder={evidence.placeholder}
               className="min-w-0 flex-1 rounded-xl border border-[#33414a] bg-[#11171a] px-3 py-2.5 text-sm text-[#f3ede2] outline-none focus:border-[#dca574]"
             />
@@ -260,6 +269,24 @@ export function EvidenceViewer({
               {t.searchBtn}
             </button>
           </form>
+
+          {/* چیپ‌های شروع بدون اسپویل برای حذف گیج‌شدن بازیکن */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#a6b4bd]">
+            <span>نمونه جست‌وجو:</span>
+            {starterChips.map((word) => (
+              <button
+                key={word}
+                type="button"
+                onClick={() => {
+                  setQuery(word);
+                  runSearch(word);
+                }}
+                className="rounded-lg border border-[#33414a] bg-[#11171a] px-2.5 py-1 text-[#f3ede2] hover:border-[#dca574] hover:text-[#dca574]"
+              >
+                {word}
+              </button>
+            ))}
+          </div>
 
           {searchResults !== null && searchResults.length === 0 && (
             <p className="rounded-lg bg-[#131c20] p-3 text-xs leading-relaxed text-[#e88c84]">
@@ -272,11 +299,7 @@ export function EvidenceViewer({
               {searchResults.map((note) => (
                 <article
                   key={note.id}
-                  className={`rounded-xl border p-3 text-xs leading-relaxed ${
-                    note.unlocksStage3
-                      ? "border-[#dca574] bg-[#2a201b]"
-                      : "border-[#33414a] bg-[#131c20]"
-                  }`}
+                  className="rounded-xl border border-[#33414a] bg-[#131c20] p-3 text-sm"
                 >
                   <div className="mb-1.5 flex justify-between text-[11px] text-[#dca574]">
                     <strong>{note.title}</strong>
@@ -285,9 +308,25 @@ export function EvidenceViewer({
                   <p className="m-0 text-sm leading-7 text-[#f3ede2]">
                     {note.body}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => present(note)}
+                    className="mt-3 w-full rounded-xl bg-[#dca574] py-2 text-xs font-bold text-[#1a1410] active:scale-95"
+                  >
+                    انتخاب برای بازجویی
+                  </button>
                 </article>
               ))}
             </div>
+          )}
+
+          {message && (
+            <p
+              role="status"
+              className="rounded-xl border border-[#574949] bg-[#141c20] p-3 text-xs leading-relaxed text-[#e5bd94]"
+            >
+              {message}
+            </p>
           )}
 
           {savedNotes.length > 0 && (
@@ -303,6 +342,8 @@ export function EvidenceViewer({
                     onClick={() => {
                       sound.play("tap", soundEnabled);
                       setSearchResults([n]);
+                      setMessage("");
+                      setQuery("");
                     }}
                     className="rounded-lg border border-[#33414a] bg-[#11171a] px-2.5 py-1 text-[11px] text-[#dca574] hover:border-[#dca574]"
                   >
